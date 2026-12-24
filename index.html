@@ -31,6 +31,8 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <section class="panel">
 <div class="status"><i class="dot" id="dot"></i><span id="status">Микрофон выключен</span></div>
 <div class="controls"><button class="primary" id="start">Включить микрофон</button><button id="stop" disabled>Остановить</button></div>
+<div class="controls"><button id="record" disabled>● Записать голос</button><button id="stopRecord" disabled>Остановить запись</button></div>
+<div id="recordResult" hidden style="margin-top:14px"><audio id="playback" controls style="width:100%"></audio><p style="margin:10px 0 0"><a id="download" download="sound-lab-recording.webm" style="color:#7ee7f5;font-weight:800">Скачать запись</a></p></div>
 <div class="meter"><i id="meter"></i></div><p class="note" id="hint">Нужен HTTPS и разрешение на микрофон. Используй наушники: динамики могут создавать неприятную обратную связь.</p>
 </section>
 <section class="panel">
@@ -90,7 +92,7 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <div class="foot">SOUND LAB REALTIME · AUDIO IS PROCESSED ON THIS DEVICE</div>
 </main>
 <script>
-let ctx=null,stream=null,source=null,pitchNode=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,raf=0,current='clean';
+let ctx=null,stream=null,source=null,pitchNode=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,recordDestination=null,mediaRecorder=null,recordedChunks=[],recordUrl=null,raf=0,current='clean';
 const $=id=>document.getElementById(id);
 const names={clean:'Чистый голос',deep:'Глубокий бас',bright:'Яркий диктор',robot:'Робот',alien:'Инопланетянин',monster:'Монстр',chipmunk:'Мультяшный',radio:'Радиоведущий',telephone:'Телефон',echo:'Эхо',dark:'Тёмный кино-голос',airy:'Воздушный',underwater:'Под водой',cave:'Пещера',megaphone:'Мегафон',walkie:'Рация',whisper:'Шёпот-эффект',giant:'Гигант',tiny:'Маленький гоблин',demon:'Демон',cyborg:'Киборг',glitch:'Глитч',oldradio:'Старая запись',dream:'Сонный',brightpop:'Поп-звезда',copper:'Металлический',hollow:'Пустота',monster2:'Зверь',cartoon:'Мультфильм',announcement:'Объявление',underwaterdeep:'Глубоководный',alienradio:'Космическая связь',ua:'Украинский оратор · пародия',ru:'Низкий официальный · пародия',us:'Американский шоумен · пародия',by:'Спокойный оратор · пародия',fr:'Французский диктор · пародия',tr:'Восточный оратор · пародия'};
 const presets={
@@ -175,15 +177,39 @@ async function start(){
   pitchNode.port.postMessage(Math.pow(2,Number($('pitch').value)/12));
   source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();shaper=ctx.createWaveShaper();shaper.oversample='4x';
   delay=ctx.createDelay(1);delay.delayTime.value=.23;feedback=ctx.createGain();feedback.gain.value=0;
-  wet=ctx.createGain();dry=ctx.createGain();out=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=512;
+  wet=ctx.createGain();dry=ctx.createGain();out=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=512;recordDestination=ctx.createMediaStreamDestination();
   modGain=ctx.createGain();modGain.gain.value=1;modDepth=ctx.createGain();modDepth.gain.value=0;modOsc=ctx.createOscillator();modOsc.type='sine';modOsc.frequency.value=38;modOsc.connect(modDepth);modDepth.connect(modGain.gain);modOsc.start();
   source.connect(pitchNode);pitchNode.connect(filter);filter.connect(shaper);shaper.connect(modGain);modGain.connect(dry);modGain.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);
-  dry.connect(out);wet.connect(out);out.connect(analyser);analyser.connect(ctx.destination);
-  $('volume').dispatchEvent(new Event('input'));setVoice(current);$('dot').classList.add('on');$('status').textContent='Микрофон активен';$('start').disabled=true;$('stop').disabled=false;$('hint').textContent='Активно. Звук обрабатывается на устройстве и не отправляется на сервер.';meter();
+  dry.connect(out);wet.connect(out);out.connect(analyser);analyser.connect(ctx.destination);out.connect(recordDestination);
+  $('volume').dispatchEvent(new Event('input'));setVoice(current);$('dot').classList.add('on');$('status').textContent='Микрофон активен';$('start').disabled=true;$('stop').disabled=false;$('record').disabled=false;$('hint').textContent='Активно. Звук обрабатывается на устройстве и не отправляется на сервер.';meter();
  }catch(e){$('status').textContent='Не удалось включить микрофон';$('hint').textContent=e.name==='NotAllowedError'?'Разреши доступ к микрофону в настройках браузера.':'Ошибка микрофона: '+e.message;}
 }
-async function stop(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(modOsc)try{modOsc.stop()}catch(e){}if(ctx)await ctx.close();ctx=stream=filter=pitchNode=delay=feedback=wet=dry=out=analyser=shaper=modOsc=modGain=modDepth=null;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
+async function stop(){if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(modOsc)try{modOsc.stop()}catch(e){}if(ctx)await ctx.close();ctx=stream=filter=pitchNode=delay=feedback=wet=dry=out=analyser=shaper=modOsc=modGain=modDepth=recordDestination=null;$('record').disabled=true;$('stopRecord').disabled=true;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
 $('start').onclick=start;$('stop').onclick=stop;
+$('record').onclick=()=>{
+ if(!recordDestination||!window.MediaRecorder)return;
+ try{
+  recordedChunks=[];
+  const mime=['audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  mediaRecorder=new MediaRecorder(recordDestination.stream,mime?{mimeType:mime}:{});
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data);};
+  mediaRecorder.onstop=()=>{
+   const blob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});
+   if(recordUrl)URL.revokeObjectURL(recordUrl);
+   recordUrl=URL.createObjectURL(blob);
+   $('playback').src=recordUrl;
+   $('download').href=recordUrl;
+   $('download').download='sound-lab-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';
+   $('recordResult').hidden=false;
+   $('status').textContent='Запись готова · '+(blob.size/1024).toFixed(1)+' КБ';
+   $('record').disabled=false;$('stopRecord').disabled=true;
+  };
+  mediaRecorder.start(250);
+  $('record').disabled=true;$('stopRecord').disabled=false;
+  $('status').textContent='Идёт запись обработанного голоса…';
+ }catch(e){$('status').textContent='Не удалось начать запись: '+e.message;}
+};
+$('stopRecord').onclick=()=>{if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();};
 document.querySelectorAll('.voice').forEach(b=>b.onclick=()=>setVoice(b.dataset.voice));
 $('mix').oninput=()=>{$('mixVal').textContent=$('mix').value+'%';if(ctx)setVoice(current);};
 $('pitch').oninput=()=>{const v=Number($('pitch').value);$('pitchVal').textContent=(v>0?'+':'')+v+' полутонов';if(pitchNode){const p=presets[current];pitchNode.port.postMessage(Math.pow(2,(v+(p.pitch||0))/12));}};
