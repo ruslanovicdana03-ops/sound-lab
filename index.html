@@ -63,7 +63,8 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <section class="panel">
 <div class="section-title"><strong>НАСТРОЙКИ</strong><span id="voiceName" class="pill">Чистый голос</span></div>
 <label for="mix">Сила эффекта <span id="mixVal">70%</span></label><input id="mix" type="range" min="0" max="100" value="70">
-<label for="pitch">Высота голоса <span id="pitchVal">0 полутонов</span></label><input id="pitch" type="range" min="-12" max="12" step="1" value="0"><p class="note">−12 = заметно ниже · 0 = исходный голос · +12 = заметно выше. Это реальный pitch-shift, а не просто эквалайзер.</p>\n<label for="volume">Громкость выхода <span id="volVal">65%</span></label><input id="volume" type="range" min="0" max="100" value="65">
+<label for="pitch">Высота голоса <span id="pitchVal">0 полутонов</span></label><input id="pitch" type="range" min="-12" max="12" step="1" value="0"><p class="note">−12 = заметно ниже · 0 = исходный голос · +12 = заметно выше. Это реальный pitch-shift, а не просто эквалайзер.</p>
+<label for="volume">Громкость выхода <span id="volVal">65%</span></label><input id="volume" type="range" min="0" max="100" value="65">
 <p class="note warning">Pitch-shift меняет высоту голоса в реальном времени. На крайних значениях могут появляться цифровые артефакты. Это не клонирование чужого голоса.</p>
 </section>
 <div class="foot">SOUND LAB REALTIME · AUDIO IS PROCESSED ON THIS DEVICE</div>
@@ -102,9 +103,10 @@ function setVoice(name){
 }
 function meter(){if(!analyser)return;const a=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(a);let sum=0;for(const v of a){const n=(v-128)/128;sum+=n*n;}$('meter').style.width=Math.min(100,Math.sqrt(sum/a.length)*220)+'%';raf=requestAnimationFrame(meter);}
 async function start(){
- if(location.protocol!=='https:'&&location.hostname!=='localhost'){ $('status').textContent='Нужен защищённый HTTPS'; $('hint').textContent='Открой опубликованный GitHub Pages сайт по адресу https://...'; return; }\n if(!navigator.mediaDevices?.getUserMedia){$('status').textContent='Микрофон недоступен';$('hint').textContent='Открой сайт по HTTPS в современном браузере.';return;}
+ if(location.protocol!=='https:'&&location.hostname!=='localhost'){ $('status').textContent='Нужен защищённый HTTPS'; $('hint').textContent='Открой опубликованный GitHub Pages сайт по адресу https://...'; return; }
+ if(!navigator.mediaDevices?.getUserMedia){$('status').textContent='Микрофон недоступен';$('hint').textContent='Открой сайт по HTTPS в современном браузере.';return;}
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
   ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();
   if(!ctx.audioWorklet)throw new Error('Этот браузер не поддерживает AudioWorklet. Открой сайт в актуальном Chrome.');
   const workletCode=`
@@ -127,7 +129,7 @@ async function start(){
   } registerProcessor('sound-lab-pitch',SoundLabPitch);`;
   const workletUrl=URL.createObjectURL(new Blob([workletCode],{type:'application/javascript'}));
   try{await ctx.audioWorklet.addModule(workletUrl);}finally{URL.revokeObjectURL(workletUrl);}
-  pitchNode=new AudioWorkletNode(ctx,'sound-lab-pitch');
+  pitchNode=new AudioWorkletNode(ctx,'sound-lab-pitch',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:'explicit'});
   pitchNode.port.postMessage(Math.pow(2,Number($('pitch').value)/12));
   source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();shaper=ctx.createWaveShaper();shaper.oversample='4x';
   delay=ctx.createDelay(1);delay.delayTime.value=.23;feedback=ctx.createGain();feedback.gain.value=0;
@@ -142,6 +144,8 @@ async function stop(){cancelAnimationFrame(raf);if(stream)stream.getTracks().for
 $('start').onclick=start;$('stop').onclick=stop;
 document.querySelectorAll('.voice').forEach(b=>b.onclick=()=>setVoice(b.dataset.voice));
 $('mix').oninput=()=>{$('mixVal').textContent=$('mix').value+'%';if(ctx)setVoice(current);};
-$('pitch').oninput=()=>{const v=Number($('pitch').value);$('pitchVal').textContent=(v>0?'+':'')+v+' полутонов';if(pitchNode)pitchNode.port.postMessage(Math.pow(2,v/12));};\n$('pitch').dispatchEvent(new Event('input'));\n$('volume').oninput=()=>{$('volVal').textContent=$('volume').value+'%';if(out)out.gain.setTargetAtTime(Number($('volume').value)/100,ctx.currentTime,.03);};
+$('pitch').oninput=()=>{const v=Number($('pitch').value);$('pitchVal').textContent=(v>0?'+':'')+v+' полутонов';if(pitchNode)pitchNode.port.postMessage(Math.pow(2,v/12));};
+$('pitch').dispatchEvent(new Event('input'));
+$('volume').oninput=()=>{$('volVal').textContent=$('volume').value+'%';if(out)out.gain.setTargetAtTime(Number($('volume').value)/100,ctx.currentTime,.03);};
 $('volume').dispatchEvent(new Event('input'));window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
 </script></body></html>
