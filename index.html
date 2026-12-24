@@ -95,49 +95,50 @@ const $=id=>document.getElementById(id);
 const names={clean:'Чистый голос',deep:'Глубокий бас',bright:'Яркий диктор',robot:'Робот',alien:'Инопланетянин',monster:'Монстр',chipmunk:'Мультяшный',radio:'Радиоведущий',telephone:'Телефон',echo:'Эхо',dark:'Тёмный кино-голос',airy:'Воздушный',underwater:'Под водой',cave:'Пещера',megaphone:'Мегафон',walkie:'Рация',whisper:'Шёпот-эффект',giant:'Гигант',tiny:'Маленький гоблин',demon:'Демон',cyborg:'Киборг',glitch:'Глитч',oldradio:'Старая запись',dream:'Сонный',brightpop:'Поп-звезда',copper:'Металлический',hollow:'Пустота',monster2:'Зверь',cartoon:'Мультфильм',announcement:'Объявление',underwaterdeep:'Глубоководный',alienradio:'Космическая связь',ua:'Украинский оратор · пародия',ru:'Низкий официальный · пародия',us:'Американский шоумен · пародия',by:'Спокойный оратор · пародия',fr:'Французский диктор · пародия',tr:'Восточный оратор · пародия'};
 const presets={
  clean:{type:'allpass',freq:18000,q:.7,gain:0,echo:0,dist:0,mod:0},
- deep:{type:'lowshelf',freq:240,q:.7,gain:8,echo:0,dist:0,mod:0},
+ deep:{type:'lowshelf',freq:240,q:.7,gain:8,echo:0,dist:0,mod:0,pitch:-4},
  bright:{type:'highshelf',freq:2300,q:.7,gain:7,echo:0,dist:0,mod:0},
- robot:{type:'bandpass',freq:1050,q:2.1,gain:7,echo:0,dist:68,mod:78},
- alien:{type:'bandpass',freq:1700,q:1.4,gain:8,echo:.12,dist:48,mod:55},
- monster:{type:'lowshelf',freq:190,q:.8,gain:15,echo:.04,dist:82,mod:0},
- chipmunk:{type:'highshelf',freq:1700,q:.8,gain:12,echo:0,dist:18,mod:0},
- radio:{type:'bandpass',freq:1800,q:.8,gain:7,echo:.02,dist:35,mod:0},
- telephone:{type:'bandpass',freq:1450,q:.75,gain:5,echo:0,dist:18,mod:0},
+ robot:{type:'bandpass',freq:1050,q:2.1,gain:7,echo:0,dist:68,mod:78,pitch:2,rate:55},
+ alien:{type:'bandpass',freq:1700,q:1.4,gain:8,echo:.12,dist:48,mod:55,pitch:5,rate:7},
+ monster:{type:'lowshelf',freq:190,q:.8,gain:15,echo:.04,dist:82,mod:0,pitch:-6,rate:22},
+ chipmunk:{type:'highshelf',freq:1700,q:.8,gain:12,echo:0,dist:18,mod:0,pitch:7},
+ radio:{type:'bandpass',freq:1800,q:.8,gain:7,echo:.02,dist:35,mod:0,pitch:-1},
+ telephone:{type:'bandpass',freq:1450,q:.75,gain:5,echo:0,dist:18,mod:0,pitch:0},
  echo:{type:'allpass',freq:18000,q:.7,gain:0,echo:.55,dist:0,mod:0},
- dark:{type:'lowshelf',freq:330,q:.7,gain:9,echo:.02,dist:25,mod:0},
- airy:{type:'highshelf',freq:3300,q:.7,gain:5,echo:.03,dist:0,mod:0},
- underwater:{type:'lowpass',freq:650,q:1.1,gain:2,echo:.08,dist:8,mod:0},
- cave:{type:'peaking',freq:700,q:.8,gain:3,echo:.42,dist:4,mod:0},
- megaphone:{type:'bandpass',freq:1250,q:1.5,gain:10,echo:.02,dist:58,mod:0},
- walkie:{type:'bandpass',freq:1550,q:1.2,gain:5,echo:.06,dist:48,mod:0},
- whisper:{type:'highshelf',freq:4200,q:.7,gain:10,echo:.02,dist:0,mod:8},
- giant:{type:'lowshelf',freq:150,q:.8,gain:15,echo:.03,dist:30,mod:0},
- tiny:{type:'highshelf',freq:4200,q:.8,gain:11,echo:0,dist:28,mod:0},
- demon:{type:'lowshelf',freq:170,q:1,gain:16,echo:.1,dist:75,mod:18},
- cyborg:{type:'bandpass',freq:1350,q:2.5,gain:9,echo:.04,dist:72,mod:92},
- glitch:{type:'peaking',freq:2400,q:3,gain:12,echo:.16,dist:90,mod:100},
- oldradio:{type:'bandpass',freq:1050,q:.65,gain:4,echo:.04,dist:45,mod:0},
- dream:{type:'lowshelf',freq:280,q:.7,gain:7,echo:.2,dist:5,mod:12},
- brightpop:{type:'highshelf',freq:3800,q:.8,gain:10,echo:.02,dist:12,mod:0},
- copper:{type:'peaking',freq:1250,q:4,gain:13,echo:0,dist:65,mod:25},
- hollow:{type:'peaking',freq:520,q:5,gain:12,echo:.22,dist:8,mod:0},
- monster2:{type:'lowshelf',freq:210,q:.7,gain:14,echo:.08,dist:88,mod:12},
- cartoon:{type:'peaking',freq:1850,q:2.4,gain:10,echo:0,dist:35,mod:20},
- announcement:{type:'bandpass',freq:1750,q:.7,gain:7,echo:.03,dist:25,mod:0},
- underwaterdeep:{type:'lowpass',freq:420,q:1.4,gain:5,echo:.2,dist:18,mod:10},
- alienradio:{type:'bandpass',freq:2100,q:2.2,gain:9,echo:.28,dist:55,mod:85},
- ua:{type:'peaking',freq:1900,q:1,gain:8,echo:0,dist:16,mod:0},
- ru:{type:'lowshelf',freq:220,q:.7,gain:13,echo:0,dist:22,mod:0},
- us:{type:'peaking',freq:1250,q:.8,gain:8,echo:0,dist:22,mod:0},
- by:{type:'peaking',freq:850,q:1.1,gain:6,echo:0,dist:18,mod:0},
- fr:{type:'peaking',freq:2400,q:1.2,gain:7,echo:0,dist:15,mod:0},
- tr:{type:'peaking',freq:1050,q:1.2,gain:8,echo:0,dist:20,mod:0}
+ dark:{type:'lowshelf',freq:330,q:.7,gain:9,echo:.02,dist:25,mod:0,pitch:-3},
+ airy:{type:'highshelf',freq:3300,q:.7,gain:5,echo:.03,dist:0,mod:0,pitch:2},
+ underwater:{type:'lowpass',freq:650,q:1.1,gain:2,echo:.08,dist:8,mod:0,pitch:-2},
+ cave:{type:'peaking',freq:700,q:.8,gain:3,echo:.42,dist:4,mod:0,pitch:-1},
+ megaphone:{type:'bandpass',freq:1250,q:1.5,gain:10,echo:.02,dist:58,mod:0,pitch:1},
+ walkie:{type:'bandpass',freq:1550,q:1.2,gain:5,echo:.06,dist:48,mod:0,pitch:0,rate:28},
+ whisper:{type:'highshelf',freq:4200,q:.7,gain:10,echo:.02,dist:0,mod:8,pitch:3},
+ giant:{type:'lowshelf',freq:150,q:.8,gain:15,echo:.03,dist:30,mod:0,pitch:-8},
+ tiny:{type:'highshelf',freq:4200,q:.8,gain:11,echo:0,dist:28,mod:0,pitch:8},
+ demon:{type:'lowshelf',freq:170,q:1,gain:16,echo:.1,dist:75,mod:18,pitch:-7,rate:6},
+ cyborg:{type:'bandpass',freq:1350,q:2.5,gain:9,echo:.04,dist:72,mod:92,pitch:3,rate:64},
+ glitch:{type:'peaking',freq:2400,q:3,gain:12,echo:.16,dist:90,mod:100,pitch:5,rate:14},
+ oldradio:{type:'bandpass',freq:1050,q:.65,gain:4,echo:.04,dist:45,mod:0,pitch:-2},
+ dream:{type:'lowshelf',freq:280,q:.7,gain:7,echo:.2,dist:5,mod:12,pitch:-3,rate:5},
+ brightpop:{type:'highshelf',freq:3800,q:.8,gain:10,echo:.02,dist:12,mod:0,pitch:3},
+ copper:{type:'peaking',freq:1250,q:4,gain:13,echo:0,dist:65,mod:25,pitch:1,rate:48},
+ hollow:{type:'peaking',freq:520,q:5,gain:12,echo:.22,dist:8,mod:0,pitch:-4},
+ monster2:{type:'lowshelf',freq:210,q:.7,gain:14,echo:.08,dist:88,mod:12,pitch:-5,rate:11},
+ cartoon:{type:'peaking',freq:1850,q:2.4,gain:10,echo:0,dist:35,mod:20,pitch:5,rate:9},
+ announcement:{type:'bandpass',freq:1750,q:.7,gain:7,echo:.03,dist:25,mod:0,pitch:0},
+ underwaterdeep:{type:'lowpass',freq:420,q:1.4,gain:5,echo:.2,dist:18,mod:10,pitch:-5,rate:4},
+ alienradio:{type:'bandpass',freq:2100,q:2.2,gain:9,echo:.28,dist:55,mod:85,pitch:6,rate:13},
+ ua:{type:'peaking',freq:1900,q:1,gain:8,echo:0,dist:16,mod:0,pitch:1},
+ ru:{type:'lowshelf',freq:220,q:.7,gain:13,echo:0,dist:22,mod:0,pitch:-3},
+ us:{type:'peaking',freq:1250,q:.8,gain:8,echo:0,dist:22,mod:0,pitch:2},
+ by:{type:'peaking',freq:850,q:1.1,gain:6,echo:0,dist:18,mod:0,pitch:-1},
+ fr:{type:'peaking',freq:2400,q:1.2,gain:7,echo:0,dist:15,mod:0,pitch:2},
+ tr:{type:'peaking',freq:1050,q:1.2,gain:8,echo:0,dist:20,mod:0,pitch:1}
 };
 function makeCurve(amount){const n=44100,c=new Float32Array(n),k=amount*5;for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=(1+k)*x/(1+k*Math.abs(x));}return c;}
 function setVoice(name){
  current=name;const p=presets[name];if(filter){filter.type=p.type;filter.frequency.setTargetAtTime(p.freq,ctx.currentTime,.04);filter.Q.setTargetAtTime(p.q,ctx.currentTime,.04);filter.gain.setTargetAtTime(p.gain,ctx.currentTime,.04);shaper.curve=makeCurve(p.dist/100);}
  if(dry&&wet&&feedback){const m=Number($('mix').value)/100;dry.gain.setTargetAtTime(1,ctx.currentTime,.03);wet.gain.setTargetAtTime(p.echo*m,ctx.currentTime,.03);feedback.gain.setTargetAtTime(name==='echo'?.28:0,ctx.currentTime,.03);}
- if(modDepth)modDepth.gain.setTargetAtTime(p.mod/100,ctx.currentTime,.03);
+ if(modDepth){modDepth.gain.setTargetAtTime(p.mod/100,ctx.currentTime,.03);modOsc.frequency.setTargetAtTime(p.rate||38,ctx.currentTime,.04);}
+ if(pitchNode){const semitones=Number($('pitch').value)+(p.pitch||0);pitchNode.port.postMessage(Math.pow(2,semitones/12));}
  document.querySelectorAll('.voice').forEach(b=>b.classList.toggle('active',b.dataset.voice===name));
  $('voiceName').textContent=names[name];
 }
@@ -185,7 +186,7 @@ async function stop(){cancelAnimationFrame(raf);if(stream)stream.getTracks().for
 $('start').onclick=start;$('stop').onclick=stop;
 document.querySelectorAll('.voice').forEach(b=>b.onclick=()=>setVoice(b.dataset.voice));
 $('mix').oninput=()=>{$('mixVal').textContent=$('mix').value+'%';if(ctx)setVoice(current);};
-$('pitch').oninput=()=>{const v=Number($('pitch').value);$('pitchVal').textContent=(v>0?'+':'')+v+' полутонов';if(pitchNode)pitchNode.port.postMessage(Math.pow(2,v/12));};
+$('pitch').oninput=()=>{const v=Number($('pitch').value);$('pitchVal').textContent=(v>0?'+':'')+v+' полутонов';if(pitchNode){const p=presets[current];pitchNode.port.postMessage(Math.pow(2,(v+(p.pitch||0))/12));}};
 $('pitch').dispatchEvent(new Event('input'));
 $('volume').oninput=()=>{$('volVal').textContent=$('volume').value+'%';if(out)out.gain.setTargetAtTime(Number($('volume').value)/100,ctx.currentTime,.03);};
 $('volume').dispatchEvent(new Event('input'));window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
