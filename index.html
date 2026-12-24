@@ -21,6 +21,7 @@ button:hover{transform:translateY(-2px);border-color:#a98aff88;filter:brightness
 label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;font-weight:650;margin:19px 0 9px}input[type=range]{width:100%;accent-color:#a78bfa;cursor:pointer}
 .meter{height:9px;border-radius:12px;background:#26314e;overflow:hidden;margin-top:15px;border:1px solid #ffffff0b}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#8b5cf6,#ec75d8);box-shadow:0 0 14px #8b5cf6;transition:width .08s}
 .note{font-size:12px;line-height:1.65;color:#9eaccb}.warning{border-left:3px solid #f3b64e;padding:10px 0 10px 13px;background:#f3b64e0a;border-radius:0 10px 10px 0}
+.visualizer{width:100%;height:76px;display:block;margin-top:13px;border-radius:13px;background:linear-gradient(90deg,#101a32,#17132d);border:1px solid #ffffff12}.dot{transition:box-shadow .2s,transform .2s}.dot.on{transform:scale(1.12);animation:micPulse 1.8s infinite}@keyframes micPulse{50%{box-shadow:0 0 0 9px #35e6a112,0 0 24px #35e6a1}}body:after{content:'';position:fixed;inset:-40%;z-index:-1;pointer-events:none;background:radial-gradient(circle at 20% 30%,#8b5cf622,transparent 22%),radial-gradient(circle at 75% 70%,#22d3ee18,transparent 25%);animation:ambient 18s ease-in-out infinite alternate}@keyframes ambient{to{transform:translate(5%,3%) rotate(8deg)}}
 .foot{text-align:center;color:#657394;font-size:10px;letter-spacing:1.5px;font-weight:750;margin-top:30px}
 @media(min-width:650px){main{padding-top:30px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.panel{padding:25px 26px}h1{margin-top:52px}}
 @media(max-width:390px){.tag{font-size:8px;letter-spacing:1px}.brand{font-size:17px}.panel{padding:16px}.voice{padding:13px 11px}.voice b{font-size:13px}}
@@ -33,7 +34,7 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <div class="controls"><button class="primary" id="start">Включить микрофон</button><button id="stop" disabled>Остановить</button></div>
 <div class="controls"><button id="record" disabled>● Записать голос</button><button id="stopRecord" disabled>Остановить запись</button></div>
 <div id="recordResult" hidden style="margin-top:14px"><audio id="playback" controls style="width:100%"></audio><p style="margin:10px 0 0"><a id="download" download="sound-lab-recording.webm" style="color:#7ee7f5;font-weight:800">Скачать запись</a></p></div>
-<div class="meter"><i id="meter"></i></div><p class="note" id="hint">Нужен HTTPS и разрешение на микрофон. Используй наушники: динамики могут создавать неприятную обратную связь.</p>
+<div class="meter"><i id="meter"></i></div><canvas class="visualizer" id="visualizer" aria-label="Визуализатор звука"></canvas><p class="note" id="hint">Нужен HTTPS и разрешение на микрофон. Используй наушники: динамики могут создавать неприятную обратную связь.</p>
 </section>
 <section class="panel">
 <div class="section-title"><strong>ОБЫЧНЫЕ ГОЛОСА</strong><span class="pill">32 ЭФФЕКТА</span></div>
@@ -157,7 +158,7 @@ function setVoice(name){
  document.querySelectorAll('.voice').forEach(b=>b.classList.toggle('active',b.dataset.voice===name));
  $('voiceName').textContent=names[name];
 }
-function meter(){if(!analyser)return;const a=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(a);let sum=0;for(const v of a){const n=(v-128)/128;sum+=n*n;}$('meter').style.width=Math.min(100,Math.sqrt(sum/a.length)*220)+'%';raf=requestAnimationFrame(meter);}
+function meter(){if(!analyser)return;const a=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(a);let sum=0;for(const v of a){const n=(v-128)/128;sum+=n*n;}$('meter').style.width=Math.min(100,Math.sqrt(sum/a.length)*220)+'%';const canvas=$('visualizer');if(canvas){const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const bins=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(bins);const count=48,gap=3,bw=(w-gap*(count-1))/count;for(let i=0;i<count;i++){const v=bins[Math.floor(i*bins.length/count)]/255,bar=Math.max(3,v*(h-12));const grad=g.createLinearGradient(0,h-bar,0,h);grad.addColorStop(0,'#35d9ef');grad.addColorStop(1,'#9b6cff');g.fillStyle=grad;g.beginPath();g.roundRect(i*(bw+gap),h-bar,bw,bar,4);g.fill();}}raf=requestAnimationFrame(meter);}
 async function start(){
  if(location.protocol!=='https:'&&location.hostname!=='localhost'){ $('status').textContent='Нужен защищённый HTTPS'; $('hint').textContent='Открой опубликованный GitHub Pages сайт по адресу https://...'; return; }
  if(!navigator.mediaDevices?.getUserMedia){$('status').textContent='Микрофон недоступен';$('hint').textContent='Открой сайт по HTTPS в современном браузере.';return;}
