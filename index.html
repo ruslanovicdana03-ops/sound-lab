@@ -48,6 +48,26 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <button class="voice" data-voice="echo"><b>Эхо</b><small>Повтор звука</small></button>
 <button class="voice" data-voice="dark"><b>Тёмный кино-голос</b><small>Мягкий низ и плотность</small></button>
 <button class="voice" data-voice="airy"><b>Воздушный</b><small>Мягкий высокий оттенок</small></button>
+<button class="voice" data-voice="underwater"><b>Под водой</b><small>Глухой приглушённый звук</small></button>
+<button class="voice" data-voice="cave"><b>Пещера</b><small>Пространственное эхо</small></button>
+<button class="voice" data-voice="megaphone"><b>Мегафон</b><small>Громкий узкий тембр</small></button>
+<button class="voice" data-voice="walkie"><b>Рация</b><small>Военная радиосвязь</small></button>
+<button class="voice" data-voice="whisper"><b>Шёпот-эффект</b><small>Тонкий воздушный оттенок</small></button>
+<button class="voice" data-voice="giant"><b>Гигант</b><small>Очень низкий плотный тембр</small></button>
+<button class="voice" data-voice="tiny"><b>Маленький гоблин</b><small>Высокий и резкий оттенок</small></button>
+<button class="voice" data-voice="demon"><b>Демон</b><small>Низкое искажённое звучание</small></button>
+<button class="voice" data-voice="cyborg"><b>Киборг</b><small>Электронная модуляция</small></button>
+<button class="voice" data-voice="glitch"><b>Глитч</b><small>Цифровое искажение</small></button>
+<button class="voice" data-voice="oldradio"><b>Старая запись</b><small>Винтажный радиофильтр</small></button>
+<button class="voice" data-voice="dream"><b>Сонный</b><small>Мягкий тёмный тембр</small></button>
+<button class="voice" data-voice="brightpop"><b>Поп-звезда</b><small>Яркий звонкий голос</small></button>
+<button class="voice" data-voice="copper"><b>Металлический</b><small>Жёсткий резонанс</small></button>
+<button class="voice" data-voice="hollow"><b>Пустота</b><small>Полый гулкий оттенок</small></button>
+<button class="voice" data-voice="monster2"><b>Зверь</b><small>Грубая басовая окраска</small></button>
+<button class="voice" data-voice="cartoon"><b>Мультфильм</b><small>Комичный носовой тембр</small></button>
+<button class="voice" data-voice="announcement"><b>Объявление</b><small>Чёткий вокзал/аэропорт</small></button>
+<button class="voice" data-voice="underwaterdeep"><b>Глубоководный</b><small>Тёмный звук с гулом</small></button>
+<button class="voice" data-voice="alienradio"><b>Космическая связь</b><small>Инопланетная радиосвязь</small></button>
 </div></section>
 <section class="panel">
 <div class="section-title"><strong>AI-ПАРОДИИ ПУБЛИЧНЫХ ОБРАЗОВ</strong><span class="pill">НЕ КОПИИ</span></div>
@@ -72,7 +92,7 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <script>
 let ctx=null,stream=null,source=null,pitchNode=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,raf=0,current='clean';
 const $=id=>document.getElementById(id);
-const names={clean:'Чистый голос',deep:'Глубокий бас',bright:'Яркий диктор',robot:'Робот',alien:'Инопланетянин',monster:'Монстр',chipmunk:'Мультяшный',radio:'Радиоведущий',telephone:'Телефон',echo:'Эхо',dark:'Тёмный кино-голос',airy:'Воздушный',ua:'Украинский оратор · пародия',ru:'Низкий официальный · пародия',us:'Американский шоумен · пародия',by:'Спокойный оратор · пародия',fr:'Французский диктор · пародия',tr:'Восточный оратор · пародия'};
+const names={clean:'Чистый голос',deep:'Глубокий бас',bright:'Яркий диктор',robot:'Робот',alien:'Инопланетянин',monster:'Монстр',chipmunk:'Мультяшный',radio:'Радиоведущий',telephone:'Телефон',echo:'Эхо',dark:'Тёмный кино-голос',airy:'Воздушный',underwater:'Под водой',cave:'Пещера',megaphone:'Мегафон',walkie:'Рация',whisper:'Шёпот-эффект',giant:'Гигант',tiny:'Маленький гоблин',demon:'Демон',cyborg:'Киборг',glitch:'Глитч',oldradio:'Старая запись',dream:'Сонный',brightpop:'Поп-звезда',copper:'Металлический',hollow:'Пустота',monster2:'Зверь',cartoon:'Мультфильм',announcement:'Объявление',underwaterdeep:'Глубоководный',alienradio:'Космическая связь',ua:'Украинский оратор · пародия',ru:'Низкий официальный · пародия',us:'Американский шоумен · пародия',by:'Спокойный оратор · пародия',fr:'Французский диктор · пародия',tr:'Восточный оратор · пародия'};
 const presets={
  clean:{type:'allpass',freq:18000,q:.7,gain:0,echo:0,dist:0,mod:0},
  deep:{type:'lowshelf',freq:240,q:.7,gain:8,echo:0,dist:0,mod:0},
@@ -86,6 +106,26 @@ const presets={
  echo:{type:'allpass',freq:18000,q:.7,gain:0,echo:.55,dist:0,mod:0},
  dark:{type:'lowshelf',freq:330,q:.7,gain:9,echo:.02,dist:25,mod:0},
  airy:{type:'highshelf',freq:3300,q:.7,gain:5,echo:.03,dist:0,mod:0},
+ underwater:{type:'lowpass',freq:650,q:1.1,gain:2,echo:.08,dist:8,mod:0},
+ cave:{type:'peaking',freq:700,q:.8,gain:3,echo:.42,dist:4,mod:0},
+ megaphone:{type:'bandpass',freq:1250,q:1.5,gain:10,echo:.02,dist:58,mod:0},
+ walkie:{type:'bandpass',freq:1550,q:1.2,gain:5,echo:.06,dist:48,mod:0},
+ whisper:{type:'highshelf',freq:4200,q:.7,gain:10,echo:.02,dist:0,mod:8},
+ giant:{type:'lowshelf',freq:150,q:.8,gain:15,echo:.03,dist:30,mod:0},
+ tiny:{type:'highshelf',freq:4200,q:.8,gain:11,echo:0,dist:28,mod:0},
+ demon:{type:'lowshelf',freq:170,q:1,gain:16,echo:.1,dist:75,mod:18},
+ cyborg:{type:'bandpass',freq:1350,q:2.5,gain:9,echo:.04,dist:72,mod:92},
+ glitch:{type:'peaking',freq:2400,q:3,gain:12,echo:.16,dist:90,mod:100},
+ oldradio:{type:'bandpass',freq:1050,q:.65,gain:4,echo:.04,dist:45,mod:0},
+ dream:{type:'lowshelf',freq:280,q:.7,gain:7,echo:.2,dist:5,mod:12},
+ brightpop:{type:'highshelf',freq:3800,q:.8,gain:10,echo:.02,dist:12,mod:0},
+ copper:{type:'peaking',freq:1250,q:4,gain:13,echo:0,dist:65,mod:25},
+ hollow:{type:'peaking',freq:520,q:5,gain:12,echo:.22,dist:8,mod:0},
+ monster2:{type:'lowshelf',freq:210,q:.7,gain:14,echo:.08,dist:88,mod:12},
+ cartoon:{type:'peaking',freq:1850,q:2.4,gain:10,echo:0,dist:35,mod:20},
+ announcement:{type:'bandpass',freq:1750,q:.7,gain:7,echo:.03,dist:25,mod:0},
+ underwaterdeep:{type:'lowpass',freq:420,q:1.4,gain:5,echo:.2,dist:18,mod:10},
+ alienradio:{type:'bandpass',freq:2100,q:2.2,gain:9,echo:.28,dist:55,mod:85},
  ua:{type:'peaking',freq:1900,q:1,gain:8,echo:0,dist:16,mod:0},
  ru:{type:'lowshelf',freq:220,q:.7,gain:13,echo:0,dist:22,mod:0},
  us:{type:'peaking',freq:1250,q:.8,gain:8,echo:0,dist:22,mod:0},
