@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b16"><title>SOUND LAB REALTIME</title>
+<style>
+:root{color-scheme:dark;--bg:#090b16;--panel:#12172a;--line:#27304c;--text:#f4f6ff;--muted:#9aa6c5;--a:#8b5cf6;--b:#22d3ee}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#29215b 0,transparent 55%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(900px,100%);margin:auto;padding:24px 16px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:900;letter-spacing:2px;font-size:19px}.brand span{color:var(--b)}.tag{color:#a5b4fc;font-size:11px;letter-spacing:1.5px}
+h1{font-size:clamp(27px,6vw,44px);margin:35px 0 5px;line-height:1.05}p.sub{color:var(--muted);margin:8px 0 24px}
+.panel{background:linear-gradient(145deg,#171d34,#101426);border:1px solid var(--line);border-radius:22px;padding:20px;margin:14px 0;box-shadow:0 15px 50px #0004}
+.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:#64748b}.dot.on{background:#34d399;box-shadow:0 0 12px #34d399}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}button{border:0;border-radius:14px;padding:14px 19px;font:700 14px system-ui;cursor:pointer;color:white;background:#303956}button.primary{background:linear-gradient(100deg,#7c3aed,#2563eb);flex:1;min-width:170px}button:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.effect{padding:15px;text-align:left;background:#171e35;border:1px solid var(--line);border-radius:15px}.effect.active{border-color:#8b5cf6;background:#29204a}.effect b{display:block;font-size:15px}.effect small{color:var(--muted)}
+label{display:flex;justify-content:space-between;color:#dbe2f5;font-size:14px;margin:18px 0 8px}input[type=range]{width:100%;accent-color:#8b5cf6}
+.meter{height:8px;border-radius:9px;background:#252d45;overflow:hidden;margin-top:12px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#8b5cf6);transition:width .08s}
+.note{font-size:12px;line-height:1.5;color:var(--muted)}.foot{text-align:center;color:#64708e;font-size:12px;margin-top:24px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.panel{padding:24px}}
+</style></head>
+<body><main>
+<div class="top"><div class="brand">SOUND <span>LAB</span></div><div class="tag">REALTIME AUDIO FX</div></div>
+<h1>Меняй голос<br>в реальном времени.</h1><p class="sub">Микрофон → эффекты → звук в наушниках. Обработка работает прямо в браузере.</p>
+<section class="panel">
+<div class="status"><i class="dot" id="dot"></i><span id="status">Микрофон выключен</span></div>
+<div class="controls"><button class="primary" id="start">Включить микрофон</button><button id="stop" disabled>Стоп</button></div>
+<div class="meter"><i id="meter"></i></div>
+<p class="note" id="hint">Разреши доступ к микрофону. Для безопасности используй наушники, иначе звук может начать фонить.</p>
+</section>
+<section class="panel"><label>ЭФФЕКТЫ <span id="effectName">Чистый звук</span></label>
+<div class="grid" id="effects">
+<button class="effect active" data-effect="clean"><b>Чистый</b><small>Без обработки</small></button>
+<button class="effect" data-effect="robot"><b>Робот</b><small>Металлический тембр</small></button>
+<button class="effect" data-effect="deep"><b>Глубокий</b><small>Больше низких частот</small></button>
+<button class="effect" data-effect="bright"><b>Яркий</b><small>Выделяет высокие частоты</small></button>
+<button class="effect" data-effect="telephone"><b>Телефон</b><small>Узкий диапазон частот</small></button>
+<button class="effect" data-effect="echo"><b>Эхо</b><small>Повтор звука</small></button>
+</div>
+<label for="mix">Сила эффекта <span id="mixVal">70%</span></label><input id="mix" type="range" min="0" max="100" value="70">
+<label for="volume">Громкость выхода <span id="volVal">80%</span></label><input id="volume" type="range" min="0" max="100" value="80">
+</section>
+<section class="panel"><b>Что важно</b><p class="note">Сайт не записывает и не отправляет голос на сервер. Звук обрабатывается локально на устройстве. Сейчас доступны фильтры тембра и эхо; это не полноценная смена высоты голоса (pitch-shift).</p></section>
+<div class="foot">SOUND LAB REALTIME · Runs in your browser</div>
+</main>
+<script>
+let ctx=null,stream=null,source=null,inputGain=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,raf=0,current='clean';
+const $=id=>document.getElementById(id);
+const presets={
+ clean:{type:'allpass',freq:18000,q:.7,echo:0},
+ robot:{type:'bandpass',freq:1100,q:1.8,echo:0},
+ deep:{type:'lowshelf',freq:260,q:.7,echo:0},
+ bright:{type:'highshelf',freq:2400,q:.7,echo:0},
+ telephone:{type:'bandpass',freq:1500,q:.75,echo:0},
+ echo:{type:'allpass',freq:18000,q:.7,echo:.42}
+};
+function setEffect(name){
+ current=name;const p=presets[name];if(filter){filter.type=p.type;filter.frequency.setTargetAtTime(p.freq,ctx.currentTime,.04);filter.Q.setTargetAtTime(p.q,ctx.currentTime,.04);}
+ if(dry&&wet){const m=Number($('mix').value)/100;dry.gain.setTargetAtTime(name==='echo'?1-m*.65:1,ctx.currentTime,.03);wet.gain.setTargetAtTime(p.echo*m,ctx.currentTime,.03);}
+ document.querySelectorAll('.effect').forEach(b=>b.classList.toggle('active',b.dataset.effect===name));
+ $('effectName').textContent=document.querySelector('[data-effect="'+name+'"] b').textContent;
+}
+function meter(){if(!analyser)return;const a=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(a);let sum=0;for(const v of a){const n=(v-128)/128;sum+=n*n;}const level=Math.min(100,Math.sqrt(sum/a.length)*220);$('meter').style.width=level+'%';raf=requestAnimationFrame(meter);}
+async function start(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+  source=ctx.createMediaStreamSource(stream);inputGain=ctx.createGain();filter=ctx.createBiquadFilter();
+  delay=ctx.createDelay(1);delay.delayTime.value=.24;feedback=ctx.createGain();feedback.gain.value=.28;
+  wet=ctx.createGain();dry=ctx.createGain();out=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=512;
+  source.connect(inputGain);inputGain.connect(filter);filter.connect(dry);filter.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);
+  dry.connect(out);wet.connect(out);out.connect(analyser);analyser.connect(ctx.destination);
+  $('volume').dispatchEvent(new Event('input'));setEffect(current);$('dot').classList.add('on');$('status').textContent='Микрофон активен';$('start').disabled=true;$('stop').disabled=false;$('hint').textContent='Звук обрабатывается на устройстве. Надень наушники, чтобы избежать акустической обратной связи.';meter();
+ }catch(e){$('status').textContent='Не удалось включить микрофон';$('hint').textContent=e.name==='NotAllowedError'?'Разреши доступ к микрофону в настройках браузера.':'Нужен HTTPS и поддержка микрофона. Ошибка: '+e.message;}
+}
+async function stop(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)await ctx.close();ctx=stream=null;filter=delay=feedback=wet=dry=out=analyser=null;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
+$('start').onclick=start;$('stop').onclick=stop;
+document.querySelectorAll('.effect').forEach(b=>b.onclick=()=>setEffect(b.dataset.effect));
+$('mix').oninput=()=>{$('mixVal').textContent=$('mix').value+'%';if(ctx)setEffect(current);};
+$('volume').oninput=()=>{$('volVal').textContent=$('volume').value+'%';if(out)out.gain.setTargetAtTime(Number($('volume').value)/100,ctx.currentTime,.03);};
+$('volume').dispatchEvent(new Event('input'));
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
+</script></body></html>
