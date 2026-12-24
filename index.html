@@ -154,7 +154,8 @@ function setVoice(name){
  current=name;const p=presets[name];if(filter){filter.type=p.type;filter.frequency.setTargetAtTime(p.freq,ctx.currentTime,.04);filter.Q.setTargetAtTime(p.q,ctx.currentTime,.04);filter.gain.setTargetAtTime(p.gain,ctx.currentTime,.04);shaper.curve=makeCurve(p.dist/100);}
  if(dry&&wet&&feedback){const m=Number($('mix').value)/100;const echo=Number($('echoAmount')?.value||25)/100;dry.gain.setTargetAtTime(1-m*.25,ctx.currentTime,.03);wet.gain.setTargetAtTime(Math.max(p.echo,echo)*m,ctx.currentTime,.03);feedback.gain.setTargetAtTime(Math.max(name==='echo'?.28:0,echo*.42),ctx.currentTime,.03);}
  if(modDepth){modDepth.gain.setTargetAtTime(p.mod/100,ctx.currentTime,.03);modOsc.frequency.setTargetAtTime(p.rate||38,ctx.currentTime,.04);}
- if(bassFilter)bassFilter.gain.setTargetAtTime(Number($('bassBoost')?.value||0),ctx.currentTime,.04);\n if(pitchNode){const semitones=Number($('pitch').value)+(p.pitch||0);pitchNode.port.postMessage(Math.pow(2,semitones/12));}
+ if(bassFilter)bassFilter.gain.setTargetAtTime(Number($('bassBoost')?.value||0),ctx.currentTime,.04);
+ if(pitchNode){const semitones=Number($('pitch').value)+(p.pitch||0);pitchNode.port.postMessage(Math.pow(2,semitones/12));}
  document.querySelectorAll('.voice').forEach(b=>b.classList.toggle('active',b.dataset.voice===name));
  $('voiceName').textContent=names[name];
 }
