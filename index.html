@@ -62,7 +62,7 @@ label{display:flex;justify-content:space-between;color:#dbe2f5;font-size:13px;ma
 <div class="foot">SOUND LAB REALTIME · AUDIO IS PROCESSED ON THIS DEVICE</div>
 </main>
 <script>
-let ctx=null,stream=null,source=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,raf=0,current='clean';
+let ctx=null,stream=null,source=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,raf=0,current='clean';
 const $=id=>document.getElementById(id);
 const names={clean:'Чистый голос',deep:'Глубокий бас',bright:'Яркий диктор',robot:'Робот',alien:'Инопланетянин',monster:'Монстр',chipmunk:'Мультяшный',radio:'Радиоведущий',telephone:'Телефон',echo:'Эхо',dark:'Тёмный кино-голос',airy:'Воздушный',ua:'Украинский оратор · пародия',ru:'Низкий официальный · пародия',us:'Американский шоумен · пародия',by:'Спокойный оратор · пародия',fr:'Французский диктор · пародия',tr:'Восточный оратор · пародия'};
 const presets={
@@ -89,7 +89,7 @@ function makeCurve(amount){const n=44100,c=new Float32Array(n),k=amount*2;for(le
 function setVoice(name){
  current=name;const p=presets[name];if(filter){filter.type=p.type;filter.frequency.setTargetAtTime(p.freq,ctx.currentTime,.04);filter.Q.setTargetAtTime(p.q,ctx.currentTime,.04);filter.gain.setTargetAtTime(p.gain,ctx.currentTime,.04);shaper.curve=makeCurve(p.dist/100);}
  if(dry&&wet){const m=Number($('mix').value)/100;dry.gain.setTargetAtTime(name==='echo'?1-m*.6:1,ctx.currentTime,.03);wet.gain.setTargetAtTime(p.echo*m,ctx.currentTime,.03);}
- if(modGain)modGain.gain.setTargetAtTime(p.mod?1-p.mod/100:1,ctx.currentTime,.03);
+ if(modDepth)modDepth.gain.setTargetAtTime(p.mod/100,ctx.currentTime,.03);
  document.querySelectorAll('.voice').forEach(b=>b.classList.toggle('active',b.dataset.voice===name));
  $('voiceName').textContent=names[name];
 }
@@ -102,13 +102,13 @@ async function start(){
   source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();shaper=ctx.createWaveShaper();shaper.oversample='4x';
   delay=ctx.createDelay(1);delay.delayTime.value=.23;feedback=ctx.createGain();feedback.gain.value=.22;
   wet=ctx.createGain();dry=ctx.createGain();out=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=512;
-  modGain=ctx.createGain();modOsc=ctx.createOscillator();modOsc.type='sine';modOsc.frequency.value=24;modOsc.connect(modGain.gain);modOsc.start();
+  modGain=ctx.createGain();modGain.gain.value=1;modDepth=ctx.createGain();modDepth.gain.value=0;modOsc=ctx.createOscillator();modOsc.type='sine';modOsc.frequency.value=24;modOsc.connect(modDepth);modDepth.connect(modGain.gain);modOsc.start();
   source.connect(filter);filter.connect(shaper);shaper.connect(modGain);modGain.connect(dry);modGain.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);
   dry.connect(out);wet.connect(out);out.connect(analyser);analyser.connect(ctx.destination);
   $('volume').dispatchEvent(new Event('input'));setVoice(current);$('dot').classList.add('on');$('status').textContent='Микрофон активен';$('start').disabled=true;$('stop').disabled=false;$('hint').textContent='Активно. Звук обрабатывается на устройстве и не отправляется на сервер.';meter();
  }catch(e){$('status').textContent='Не удалось включить микрофон';$('hint').textContent=e.name==='NotAllowedError'?'Разреши доступ к микрофону в настройках браузера.':'Ошибка микрофона: '+e.message;}
 }
-async function stop(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(modOsc)try{modOsc.stop()}catch(e){}if(ctx)await ctx.close();ctx=stream=filter=delay=feedback=wet=dry=out=analyser=shaper=modOsc=modGain=null;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
+async function stop(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(modOsc)try{modOsc.stop()}catch(e){}if(ctx)await ctx.close();ctx=stream=filter=delay=feedback=wet=dry=out=analyser=shaper=modOsc=modGain=modDepth=null;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
 $('start').onclick=start;$('stop').onclick=stop;
 document.querySelectorAll('.voice').forEach(b=>b.onclick=()=>setVoice(b.dataset.voice));
 $('mix').oninput=()=>{$('mixVal').textContent=$('mix').value+'%';if(ctx)setVoice(current);};
