@@ -89,10 +89,23 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
 <label for="volume">Громкость выхода <span id="volVal">65%</span></label><input id="volume" type="range" min="0" max="100" value="65">
 <p class="note warning">Pitch-shift меняет высоту голоса в реальном времени. На крайних значениях могут появляться цифровые артефакты. Это не клонирование чужого голоса.</p>
 </section>
+
+<section class="panel" id="studioExtra">
+ <div class="section-title"><strong>STUDIO PRO · ДОПОЛНИТЕЛЬНО</strong><button id="studioToggle" type="button">Скрыть настройки</button></div>
+ <div id="studioBody">
+  <label for="echoAmount">Эхо <span id="echoAmountVal">25%</span></label><input id="echoAmount" type="range" min="0" max="80" value="25">
+  <label for="echoTime">Длина эха <span id="echoTimeVal">230 мс</span></label><input id="echoTime" type="range" min="80" max="700" value="230">
+  <label for="bassBoost">Bass Boost <span id="bassBoostVal">0 дБ</span></label><input id="bassBoost" type="range" min="0" max="18" value="0">
+  <p class="note">Эти регуляторы меняют параметры аудиоцепи в реальном времени.</p>
+ </div>
+ <div class="section-title" style="margin-top:22px"><strong>SOUND PAD · 30 ЗВУКОВ</strong><span class="pill">SYNTH FX</span></div>
+ <div class="grid" id="soundPad"></div>
+ <p class="note">Звуки синтезируются прямо в браузере. Никаких одинаковых копий одного файла.</p>
+</section>
 <div class="foot">SOUND LAB REALTIME · AUDIO IS PROCESSED ON THIS DEVICE</div>
 </main>
 <script>
-let ctx=null,stream=null,source=null,pitchNode=null,filter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,recordDestination=null,mediaRecorder=null,recordedChunks=[],recordUrl=null,raf=0,current='clean';
+let ctx=null,stream=null,source=null,pitchNode=null,filter=null,bassFilter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,recordDestination=null,mediaRecorder=null,recordedChunks=[],recordUrl=null,raf=0,current='clean';
 const $=id=>document.getElementById(id);
 const names={clean:'Чистый голос',deep:'Глубокий бас',bright:'Яркий диктор',robot:'Робот',alien:'Инопланетянин',monster:'Монстр',chipmunk:'Мультяшный',radio:'Радиоведущий',telephone:'Телефон',echo:'Эхо',dark:'Тёмный кино-голос',airy:'Воздушный',underwater:'Под водой',cave:'Пещера',megaphone:'Мегафон',walkie:'Рация',whisper:'Шёпот-эффект',giant:'Гигант',tiny:'Маленький гоблин',demon:'Демон',cyborg:'Киборг',glitch:'Глитч',oldradio:'Старая запись',dream:'Сонный',brightpop:'Поп-звезда',copper:'Металлический',hollow:'Пустота',monster2:'Зверь',cartoon:'Мультфильм',announcement:'Объявление',underwaterdeep:'Глубоководный',alienradio:'Космическая связь',ua:'Украинский оратор · пародия',ru:'Низкий официальный · пародия',us:'Американский шоумен · пародия',by:'Спокойный оратор · пародия',fr:'Французский диктор · пародия',tr:'Восточный оратор · пародия'};
 const presets={
@@ -138,9 +151,9 @@ const presets={
 function makeCurve(amount){const n=44100,c=new Float32Array(n),k=amount*5;for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=(1+k)*x/(1+k*Math.abs(x));}return c;}
 function setVoice(name){
  current=name;const p=presets[name];if(filter){filter.type=p.type;filter.frequency.setTargetAtTime(p.freq,ctx.currentTime,.04);filter.Q.setTargetAtTime(p.q,ctx.currentTime,.04);filter.gain.setTargetAtTime(p.gain,ctx.currentTime,.04);shaper.curve=makeCurve(p.dist/100);}
- if(dry&&wet&&feedback){const m=Number($('mix').value)/100;dry.gain.setTargetAtTime(1,ctx.currentTime,.03);wet.gain.setTargetAtTime(p.echo*m,ctx.currentTime,.03);feedback.gain.setTargetAtTime(name==='echo'?.28:0,ctx.currentTime,.03);}
+ if(dry&&wet&&feedback){const m=Number($('mix').value)/100;const echo=Number($('echoAmount')?.value||25)/100;dry.gain.setTargetAtTime(1-m*.25,ctx.currentTime,.03);wet.gain.setTargetAtTime(Math.max(p.echo,echo)*m,ctx.currentTime,.03);feedback.gain.setTargetAtTime(Math.max(name==='echo'?.28:0,echo*.42),ctx.currentTime,.03);}
  if(modDepth){modDepth.gain.setTargetAtTime(p.mod/100,ctx.currentTime,.03);modOsc.frequency.setTargetAtTime(p.rate||38,ctx.currentTime,.04);}
- if(pitchNode){const semitones=Number($('pitch').value)+(p.pitch||0);pitchNode.port.postMessage(Math.pow(2,semitones/12));}
+ if(bassFilter)bassFilter.gain.setTargetAtTime(Number($('bassBoost')?.value||0),ctx.currentTime,.04);\n if(pitchNode){const semitones=Number($('pitch').value)+(p.pitch||0);pitchNode.port.postMessage(Math.pow(2,semitones/12));}
  document.querySelectorAll('.voice').forEach(b=>b.classList.toggle('active',b.dataset.voice===name));
  $('voiceName').textContent=names[name];
 }
@@ -175,8 +188,8 @@ async function start(){
   try{await ctx.audioWorklet.addModule(workletUrl);}finally{URL.revokeObjectURL(workletUrl);}
   pitchNode=new AudioWorkletNode(ctx,'sound-lab-pitch',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:'explicit'});
   pitchNode.port.postMessage(Math.pow(2,Number($('pitch').value)/12));
-  source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();shaper=ctx.createWaveShaper();shaper.oversample='4x';
-  delay=ctx.createDelay(1);delay.delayTime.value=.23;feedback=ctx.createGain();feedback.gain.value=0;
+  source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();bassFilter=ctx.createBiquadFilter();bassFilter.type='lowshelf';bassFilter.frequency.value=180;bassFilter.gain.value=Number($('bassBoost')?.value||0);shaper=ctx.createWaveShaper();shaper.oversample='4x';
+  delay=ctx.createDelay(1);delay.delayTime.value=Number($('echoTime')?.value||230)/1000;feedback=ctx.createGain();feedback.gain.value=0;
   wet=ctx.createGain();dry=ctx.createGain();out=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=512;recordDestination=ctx.createMediaStreamDestination();
   modGain=ctx.createGain();modGain.gain.value=1;modDepth=ctx.createGain();modDepth.gain.value=0;modOsc=ctx.createOscillator();modOsc.type='sine';modOsc.frequency.value=38;modOsc.connect(modDepth);modDepth.connect(modGain.gain);modOsc.start();
   source.connect(pitchNode);pitchNode.connect(filter);filter.connect(shaper);shaper.connect(modGain);modGain.connect(dry);modGain.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);
@@ -184,7 +197,7 @@ async function start(){
   $('volume').dispatchEvent(new Event('input'));setVoice(current);$('dot').classList.add('on');$('status').textContent='Микрофон активен';$('start').disabled=true;$('stop').disabled=false;$('record').disabled=false;$('hint').textContent='Активно. Звук обрабатывается на устройстве и не отправляется на сервер.';meter();
  }catch(e){$('status').textContent='Не удалось включить микрофон';$('hint').textContent=e.name==='NotAllowedError'?'Разреши доступ к микрофону в настройках браузера.':'Ошибка микрофона: '+e.message;}
 }
-async function stop(){if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(modOsc)try{modOsc.stop()}catch(e){}if(ctx)await ctx.close();ctx=stream=filter=pitchNode=delay=feedback=wet=dry=out=analyser=shaper=modOsc=modGain=modDepth=recordDestination=null;$('record').disabled=true;$('stopRecord').disabled=true;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
+async function stop(){if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(modOsc)try{modOsc.stop()}catch(e){}if(ctx)await ctx.close();ctx=stream=filter=bassFilter=pitchNode=delay=feedback=wet=dry=out=analyser=shaper=modOsc=modGain=modDepth=recordDestination=null;$('record').disabled=true;$('stopRecord').disabled=true;$('dot').classList.remove('on');$('status').textContent='Микрофон выключен';$('meter').style.width='0';$('start').disabled=false;$('stop').disabled=true;}
 $('start').onclick=start;$('stop').onclick=stop;
 $('record').onclick=()=>{
  if(!recordDestination||!window.MediaRecorder)return;
@@ -216,4 +229,57 @@ $('pitch').oninput=()=>{const v=Number($('pitch').value);$('pitchVal').textConte
 $('pitch').dispatchEvent(new Event('input'));
 $('volume').oninput=()=>{$('volVal').textContent=$('volume').value+'%';if(out)out.gain.setTargetAtTime(Number($('volume').value)/100,ctx.currentTime,.03);};
 $('volume').dispatchEvent(new Event('input'));window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
+
+const padSounds=[
+ ['LASER','laser'],['POWER UP','power'],['POWER DOWN','down'],['ALARM','alarm'],['SIREN','siren'],
+ ['PORTAL','portal'],['GLITCH','glitch'],['CLICK','click'],['BOOM','boom'],['BEEP','beep'],
+ ['SCANNER','scan'],['RADAR','radar'],['MAGIC','magic'],['ZAP','zap'],['WARP','warp'],
+ ['HEARTBEAT','heart'],['SPRING','spring'],['COIN','coin'],['ERROR','error'],['SUCCESS','success'],
+ ['WHOOSH','whoosh'],['WIND','wind'],['THUNDER','thunder'],['BUBBLE','bubble'],['ALIEN','alien'],
+ ['ROBOT','robot'],['ENGINE','engine'],['PULSE','pulse'],['CHIME','chime'],['EXPLOSION','explode']
+];
+function playPad(kind){
+ if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();}
+ ctx.resume();
+ const now=ctx.currentTime, g=ctx.createGain(), filterFx=ctx.createBiquadFilter();
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.24,now+.015);
+ g.gain.exponentialRampToValueAtTime(.0001,now+(.45));
+ filterFx.connect(g);g.connect(ctx.destination);
+ const osc=(type,f1,f2,d=.35)=>{
+  const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(Math.max(20,f1),now);
+  if(f2)o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),now+d);
+  o.connect(filterFx);o.start(now);o.stop(now+d+.03);
+ };
+ const noise=(duration=.25)=>{
+  const n=ctx.createBufferSource(),b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0);
+  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;n.buffer=b;n.connect(filterFx);n.start(now);n.stop(now+duration);
+ };
+ filterFx.type='lowpass';filterFx.frequency.value=9000;
+ switch(kind){
+ case 'laser':osc('sawtooth',1300,90,.32);break;case 'power':osc('sine',180,1100,.4);break;
+ case 'down':osc('triangle',900,100,.4);break;case 'alarm':osc('square',520,820,.4);break;
+ case 'siren':osc('sawtooth',380,1050,.42);break;case 'portal':osc('sine',90,700,.42);break;
+ case 'glitch':filterFx.type='highpass';noise(.3);osc('square',900,160,.25);break;
+ case 'click':osc('square',1500,800,.05);break;case 'boom':filterFx.type='lowpass';noise(.3);osc('sine',100,35,.4);break;
+ case 'beep':osc('sine',880,880,.18);break;case 'scan':osc('triangle',250,1800,.4);break;
+ case 'radar':osc('sine',650,650,.12);break;case 'magic':osc('sine',700,1500,.4);break;
+ case 'zap':osc('sawtooth',1800,80,.22);break;case 'warp':osc('triangle',120,1400,.42);break;
+ case 'heart':osc('sine',95,55,.15);break;case 'spring':osc('sine',250,900,.4);break;
+ case 'coin':osc('square',980,1450,.18);break;case 'error':osc('square',220,110,.3);break;
+ case 'success':osc('sine',660,990,.35);break;case 'whoosh':noise(.4);break;case 'wind':filterFx.type='lowpass';filterFx.frequency.value=600;noise(.42);break;
+ case 'thunder':filterFx.type='lowpass';filterFx.frequency.value=380;noise(.42);break;
+ case 'bubble':osc('sine',500,120,.3);break;case 'alien':osc('sawtooth',450,1300,.4);break;
+ case 'robot':osc('square',120,300,.32);break;case 'engine':osc('sawtooth',80,170,.4);break;
+ case 'pulse':osc('square',120,120,.35);break;case 'chime':osc('sine',1200,900,.4);break;
+ case 'explode':filterFx.type='lowpass';noise(.42);osc('sawtooth',180,25,.4);break;
+ }
+}
+const pad=$('soundPad');
+if(pad&&!pad.children.length)padSounds.forEach(([label,kind])=>{const b=document.createElement('button');b.className='voice';b.type='button';b.innerHTML='<b>'+label+'</b><small>Синтезированный звук</small>';b.addEventListener('click',()=>playPad(kind));pad.appendChild(b);});
+$('echoAmount')?.addEventListener('input',()=>{$('echoAmountVal').textContent=$('echoAmount').value+'%';if(ctx&&delay){wet.gain.setTargetAtTime(Number($('echoAmount').value)/100,ctx.currentTime,.03);feedback.gain.setTargetAtTime(Number($('echoAmount').value)/100*.42,ctx.currentTime,.03);}});
+$('echoTime')?.addEventListener('input',()=>{$('echoTimeVal').textContent=$('echoTime').value+' мс';if(delay)delay.delayTime.setTargetAtTime(Number($('echoTime').value)/1000,ctx.currentTime,.03);});
+$('bassBoost')?.addEventListener('input',()=>{$('bassBoostVal').textContent=$('bassBoost').value+' дБ';if(bassFilter)bassFilter.gain.setTargetAtTime(Number($('bassBoost').value),ctx.currentTime,.03);});
+$('studioToggle')?.addEventListener('click',()=>{const body=$('studioBody'),hidden=body.hidden;body.hidden=!hidden;$('studioToggle').textContent=hidden?'Скрыть настройки':'Показать настройки';});
+$('echoAmount')?.dispatchEvent(new Event('input'));$('echoTime')?.dispatchEvent(new Event('input'));$('bassBoost')?.dispatchEvent(new Event('input'));
+
 </script></body></html>
