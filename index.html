@@ -340,7 +340,7 @@ $('echoAmount')?.dispatchEvent(new Event('input'));$('echoTime')?.dispatchEvent(
  let peer=null, activeCalls=[];
  const status=$('callStatus'), dot=$('callDot'), audio=$('remoteAudio');
  function setStatus(s,on){status.textContent=s;dot.classList.toggle('on',!!on);}
- function processedStream(){return window.recordDestination && recordDestination.stream && recordDestination.stream.getAudioTracks().length ? recordDestination.stream : null;}
+ function processedStream(){return typeof recordDestination!=='undefined' && recordDestination && recordDestination.stream && recordDestination.stream.getAudioTracks().length ? recordDestination.stream : null;}
  function attachCall(call){
   activeCalls.push(call);
   call.on('stream',stream=>{
