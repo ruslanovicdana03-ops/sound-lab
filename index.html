@@ -104,7 +104,21 @@ label{display:flex;justify-content:space-between;color:#e0e7fa;font-size:13px;fo
  <div class="grid" id="soundPad"></div>
  <p class="note">Звуки синтезируются прямо в браузере. Никаких одинаковых копий одного файла.</p>
 </section>
-<div class="foot">SOUND LAB REALTIME · AUDIO IS PROCESSED ON THIS DEVICE</div>
+
+<section class="panel" id="liveCall">
+ <div class="section-title"><strong>LIVE CALL · ГОЛОС ДРУГУ</strong><span class="pill">WEBRTC</span></div>
+ <p class="note">Передавай обработанный голос другу в реальном времени. Вы оба откройте сайт, разрешите микрофон и наденьте наушники. Для приватности отправляй код комнаты только своему другу.</p>
+ <div class="controls"><button class="primary" id="createRoom" type="button">Создать комнату</button></div>
+ <label>Твой код комнаты</label>
+ <div class="controls"><input id="roomCode" readonly placeholder="Сначала создай комнату" style="flex:1;min-width:0;background:#0a1020;color:#fff;border:1px solid #394766;border-radius:12px;padding:12px"><button id="copyRoom" type="button">Копировать</button></div>
+ <label for="joinCode">Код комнаты друга</label>
+ <input id="joinCode" autocomplete="off" placeholder="Вставь код друга" style="width:100%;background:#0a1020;color:#fff;border:1px solid #394766;border-radius:12px;padding:13px">
+ <div class="controls"><button id="joinRoom" class="primary" type="button">Подключиться</button><button id="leaveRoom" type="button" disabled>Завершить звонок</button></div>
+ <div class="status" style="margin-top:15px"><i class="dot" id="callDot"></i><span id="callStatus">Звонок не подключён</span></div>
+ <audio id="remoteAudio" autoplay controls playsinline style="width:100%;margin-top:14px"></audio>
+ <p class="note warning">Важно: это экспериментальная связь через публичный сервер сигнализации PeerJS и WebRTC. Если сеть или браузер блокирует соединение, звонок может не подключиться. Не публикуй код комнаты в открытом доступе.</p>
+</section>
+\n<div class="foot">SOUND LAB REALTIME · AUDIO IS PROCESSED ON THIS DEVICE</div>
 </main>
 <script>
 let ctx=null,stream=null,source=null,pitchNode=null,filter=null,bassFilter=null,delay=null,feedback=null,wet=null,dry=null,out=null,analyser=null,shaper=null,modOsc=null,modGain=null,modDepth=null,recordDestination=null,mediaRecorder=null,recordedChunks=[],recordUrl=null,raf=0,current='clean';
@@ -318,4 +332,74 @@ $('echoAmount')?.dispatchEvent(new Event('input'));$('echoTime')?.dispatchEvent(
   },800);
  }
 })();
-</script></body></html>
+</script>
+<script>
+/* Peer-to-peer live voice: sends the processed WebAudio output, not the raw mic. */
+(function(){
+ const $=id=>document.getElementById(id);
+ let peer=null, activeCalls=[];
+ const status=$('callStatus'), dot=$('callDot'), audio=$('remoteAudio');
+ function setStatus(s,on){status.textContent=s;dot.classList.toggle('on',!!on);}
+ function processedStream(){return window.recordDestination && recordDestination.stream && recordDestination.stream.getAudioTracks().length ? recordDestination.stream : null;}
+ function attachCall(call){
+  activeCalls.push(call);
+  call.on('stream',stream=>{
+   audio.srcObject=stream;
+   const p=audio.play(); if(p&&p.catch)p.catch(()=>setStatus('Нажми Play в аудиоплеере, чтобы услышать друга.',true));
+   setStatus('Звонок подключён · передаётся обработанный голос',true);
+   $('leaveRoom').disabled=false;
+  });
+  call.on('close',()=>{activeCalls=activeCalls.filter(x=>x!==call);if(!activeCalls.length){audio.srcObject=null;setStatus('Звонок завершён',false);$('leaveRoom').disabled=true;}});
+  call.on('error',e=>setStatus('Ошибка звонка: '+(e.message||'соединение потеряно'),false));
+ }
+ function ensurePeer(){
+  return new Promise((resolve,reject)=>{
+   if(!window.Peer){reject(new Error('Не загрузилась библиотека связи. Обнови страницу.'));return;}
+   if(peer&&!peer.destroyed){resolve(peer);return;}
+   peer=new Peer(undefined,{debug:1});
+   peer.on('open',id=>resolve(peer));
+   peer.on('call',call=>{
+    const stream=processedStream();
+    if(!stream){call.close();setStatus('Сначала включи микрофон и обработку голоса.',false);return;}
+    call.answer(stream);attachCall(call);
+   });
+   peer.on('error',e=>{setStatus('Ошибка связи: '+(e.message||'попробуй ещё раз'),false);reject(e);});
+   peer.on('disconnected',()=>setStatus('Связь с сервером комнаты потеряна',false));
+  });
+ }
+ $('createRoom').addEventListener('click',async()=>{
+  try{
+   if(!processedStream()){setStatus('Сначала нажми «Включить микрофон» выше.',false);return;}
+   setStatus('Создаём комнату…',false);
+   const p=await ensurePeer();$('roomCode').value=p.id;
+   setStatus('Комната готова. Отправь код другу.',true);
+  }catch(e){setStatus(e.message||'Не удалось создать комнату',false);}
+ });
+ $('copyRoom').addEventListener('click',()=>{
+  const v=$('roomCode').value;if(!v)return;
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(()=>setStatus('Код комнаты скопирован',true)).catch(()=>setStatus('Выдели и скопируй код вручную',false));
+  else {$('roomCode').select();setStatus('Выдели и скопируй код вручную',false);}
+ });
+ $('joinRoom').addEventListener('click',async()=>{
+  try{
+   if(!processedStream()){setStatus('Сначала включи микрофон выше.',false);return;}
+   const id=$('joinCode').value.trim();if(!id){setStatus('Введи код комнаты друга.',false);return;}
+   setStatus('Подключаемся к другу…',false);
+   const p=await ensurePeer();
+   const call=p.call(id,processedStream());
+   if(!call)throw new Error('Не удалось начать звонок');
+   attachCall(call);$('leaveRoom').disabled=false;
+  }catch(e){setStatus(e.message||'Не удалось подключиться',false);}
+ });
+ $('leaveRoom').addEventListener('click',()=>{
+  activeCalls.forEach(c=>{try{c.close();}catch(e){}});
+  activeCalls=[];audio.srcObject=null;$('leaveRoom').disabled=true;setStatus('Звонок завершён',false);
+ });
+ document.getElementById('stop').addEventListener('click',()=>{
+  activeCalls.forEach(c=>{try{c.close();}catch(e){}});activeCalls=[];audio.srcObject=null;
+  if(peer){try{peer.destroy();}catch(e){}peer=null;}
+  $('roomCode').value='';$('leaveRoom').disabled=true;setStatus('Микрофон выключен',false);
+ });
+})();
+</script>
+</body></html>
